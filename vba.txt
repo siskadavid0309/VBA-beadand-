@@ -1,0 +1,333 @@
+Option Explicit
+'A Feladás gomb megnyomásakor a Main függvénnyel kikalkuláljuk az árat, majd ha 0-tól nagyobb számról van szó, akkor
+'megpróbálja eltárolni a feladó és címzett adatait. Ha az Eltárol függvény nem észlelet hiányosságot, akkor a csomag
+'rögzítése megtörtént, a mezők adatai törölhetőek
+Private Sub cmdFeladas_Click()
+Dim arEllenorzes As Boolean
+Main
+arEllenorzes = IsNumeric(Me.txtKalkulaltAr.Value)
+If arEllenorzes = True And Me.txtKalkulaltAr.Value > 0 Then
+If Eltarol = False Then
+Tisztitas
+End If
+End If
+End Sub
+
+Private Sub cmdKalkulacio_Click()
+'azonositoGeneralas
+Main
+End Sub
+
+'A méretek módosítása/megadása a a Módosítás gomb használatával
+Private Sub cmdMeretModositas_Click()
+Dim i As Integer
+Dim szame As Boolean
+Dim inputValue As String
+Dim meretekSzoveg(4) As String
+meretekSzoveg(1) = " hosszát! (cm-ben)"
+meretekSzoveg(2) = " szélességét! (cm-ben)"
+meretekSzoveg(3) = " magasságát! (cm-ben)"
+meretekSzoveg(4) = " súlyát! (kg-ban)"
+
+Dim meretek(4) As String
+
+For i = 1 To 4
+Do
+szame = False
+inputValue = InputBox("Add meg a küldemény" & meretekSzoveg(i))
+If inputValue = "" Then
+Exit Sub
+End If
+szame = IsNumeric(inputValue)
+If szame = True Then
+meretek(i) = inputValue
+End If
+Loop While (szame = False)
+Next i
+
+Me.txtHosszusag = meretek(1)
+Me.txtSzelesseg = meretek(2)
+Me.txtMagassag = meretek(3)
+Me.txtSuly = meretek(4)
+
+Kategorizalas
+
+End Sub
+'A megrendelések törlése ablakot előjozó metódus
+Private Sub cmdMegrendelesekTorlese_Click()
+Me.Hide
+frmTorles.Show
+End Sub
+
+'Kilépés gomb metódusa, kilépésre figyelmeztetés megjelenízése ha vannak nem mentett, azaz nem rögzített adatok
+Private Sub cmdKilepes_Click()
+If Figyelmeztetes = True Then
+frmFigyelmeztetes.Show
+Else
+Unload Me
+End If
+End Sub
+
+'A megadott méretek alapján a csomag kategóriába sorolása
+Function Kategorizalas()
+
+    ' Változók a TextBox értékekhez
+    Dim hosszusag As Double
+    Dim szelesseg As Double
+    Dim magassag As Double
+    Dim suly As Double
+    Dim i As Integer
+    Dim kategoria As String
+    Dim ar As Double
+
+    ' TextBox-okból beolvasott értékek
+    hosszusag = Me.txtHosszusag.Value
+    szelesseg = Me.txtSzelesseg.Value
+    magassag = Me.txtMagassag.Value
+    suly = Me.txtSuly.Value
+    
+
+    ' Kategória keresése az Excel táblázat alapján
+    i = 2 'Az Excel adatok a második sortól kezdődnek
+    
+    Do While Worksheets("Kategóriák").Cells(i, 1).Value <> ""
+        ' Ha a méretek és a súly belefér a kategóriába
+        If hosszusag <= Worksheets("Kategóriák").Cells(i, 2).Value And szelesseg <= Worksheets("Kategóriák").Cells(i, 3).Value And _
+           magassag <= Worksheets("Kategóriák").Cells(i, 4).Value And _
+           suly <= Worksheets("Kategóriák").Cells(i, 5).Value Then
+            
+            ' Kategória és ár tárolása
+            kategoria = Worksheets("Kategóriák").Cells(i, 1).Value
+            ar = Worksheets("Kategóriák").Cells(i, 6).Value
+            
+            Me.txtKalkulaltMeret.Value = kategoria
+            Exit Do
+        End If
+
+        i = i + 1
+    Loop
+
+    ' Ha nincs megfelelő kategória
+    If kategoria = "" Or hosszusag < 14 Or szelesseg < 9 Or suly <= 0 Or magassag <= 0 Then
+        kategoria = "Nem adható fel"
+        Me.txtKalkulaltMeret.Value = kategoria
+        ar = Empty
+        MsgBox "A megadott méretek és súly alapján a csomag nem adható fel!."
+    End If
+Kategorizalas = ar
+End Function
+
+'Ha a felhasználó a textboxokat akarná feltölteni a méreteknél, akkor figyelmeztetjük rá, hogy erre külön gomb van
+Private Sub txtHosszusag_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+MsgBox ("Használd a módosítás gombot!")
+End Sub
+Private Sub txtSzelesseg_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+MsgBox ("Használd a módosítás gombot!")
+End Sub
+Private Sub txtMagassag_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+MsgBox ("Használd a módosítás gombot!")
+End Sub
+Private Sub txtSuly_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+MsgBox ("Használd a módosítás gombot!")
+End Sub
+
+'Fő metódus, amelyet több helyen is meghívunk, elvégzi a kategorizálást az ár meghatározásához
+'Ha nincsenek megadva az adatok, vagy azok helytelenek, és a csomag nem feladható, akkor hibát ad, amelyet
+'lekezelünk, és tájékoztatjuk a felhasználót a bemeneti adatok hibájáról
+Sub Main()
+On Error GoTo Errorhandler
+Dim ar As Double
+ar = Kategorizalas
+ar = ar + Extrak(ar)
+Me.txtKalkulaltAr.Value = ar
+Exit Sub
+Errorhandler: MsgBox ("Hibás, vagy hiányzó bemeneti adatok!")
+End Sub
+
+'A checkboxok és optionbuttonok állapotából kiszámolja, hogy mennyi extra költség adódik hozzá az alap árhoz,
+'amelyet paraméterként kap meg
+Function Extrak(ar As Double)
+Dim felar As Double
+felar = 0
+If Me.optMunkanap = True Then
+felar = ar * 0.25
+ElseIf Me.optNap = True Then
+felar = ar * 0.35
+End If
+
+If Me.chkTorekeny Then
+felar = felar + (ar * 0.1)
+End If
+If Me.chkNyomkovetes Then
+felar = felar + (ar * 0.1)
+End If
+If Me.chkHutes Then
+felar = felar + (ar * 0.6)
+End If
+If Me.chkEstiKezbesites Then
+felar = felar + (ar * 0.2)
+End If
+
+Extrak = felar
+End Function
+
+'A program főképernyőjének megnyitásakor az optionbox és a két combobox beállítása
+Private Sub UserForm_Initialize()
+Me.optNormal.Value = True
+ComboBoxFeltoltes Me.cmbFeladoKozterulet
+ComboBoxFeltoltes Me.cmbCimzettKozterulet
+KepBetoltes
+End Sub
+
+'ComboBoxok tartalmának feltöltése
+Sub ComboBoxFeltoltes(cb As ComboBox)
+cb.AddItem "út"
+cb.AddItem "utca"
+cb.AddItem "tér"
+cb.AddItem "köz"
+cb.AddItem "körút"
+cb.AddItem "sétány"
+cb.AddItem "sor"
+End Sub
+
+'A megrendelés adatainak hozzáadása az excel táblázathoz
+Function Eltarol()
+ Dim feladoCime As String
+ Dim cimzettCime As String
+ Dim hiany As Boolean
+ Dim i As Integer
+    feladoCime = Me.txtFeladoIranyitoszam.Value + " " + Me.txtFeladoVaros.Value + " " _
+    + Me.txtFeladoCim.Value + " " + Me.cmbFeladoKozterulet.Value + " " + Me.txtFeladoHazszam.Value
+    
+    cimzettCime = Me.txtCimzettIranyitoszam.Value + " " + Me.txtCimzettVaros.Value + " " _
+    + Me.txtCimzettCim.Value + " " + Me.cmbCimzettKozterulet.Value + " " + Me.txtCimzettHazszam.Value
+   hiany = SzallitasiAdatokEllenorzese 'Függvény segítségével leellenőrzi hogy nem-e maradt-e üresen mező a feladó és vevőnél
+    If hiany = False Then
+    i = 1 ' Kezdő sor, az első sortól indulunk
+    
+    ' Addig ismételjük, amíg nem találunk egy üres cellát
+    Do While Not IsEmpty(Worksheets("Rendelések").Cells(i, 1))
+        i = i + 1 ' Ha a cella nem üres, lépünk a következő sorra
+    Loop
+    
+    ' Az első üres sorba beírjuk az értéket
+    Worksheets("Rendelések").Cells(i, 1).Value = azonositoEllenorzes(azonositoGeneralas)
+    Worksheets("Rendelések").Cells(i, 3).Value = feladoCime
+    Worksheets("Rendelések").Cells(i, 5).Value = feladoCime
+    Worksheets("Rendelések").Cells(i, 2).Value = Me.txtFeladoNev.Value
+    Worksheets("Rendelések").Cells(i, 4).Value = Me.txtCimzettNev.Value
+    Worksheets("Rendelések").Cells(i, 6).Value = Me.txtKalkulaltAr
+    Worksheets("Rendelések").Cells(i, 7).Value = Now()
+    End If
+    Eltarol = hiany
+End Function
+
+'Ha a feladó vagy a címzett adatai bárhol is hiányozak, akkor MessageBox segítségével hibaüzenet,
+'a logikai változó értéke pedig igaz, ez lesz a függvény visszatérési értéke
+Function SzallitasiAdatokEllenorzese()
+Dim hiany As Boolean
+
+hiany = False
+If Me.txtFeladoIranyitoszam.Value = "" Or Me.txtFeladoVaros.Value = " " Or _
+     Me.txtFeladoCim.Value = " " Or Me.cmbFeladoKozterulet.Value = " " Or Me.txtFeladoHazszam.Value = "" Then
+     MsgBox ("A feladó adatai hiányosak!")
+     hiany = True
+End If
+If Me.txtCimzettIranyitoszam.Value = "" Or Me.txtCimzettVaros.Value = " " Or _
+     Me.txtCimzettCim.Value = " " Or Me.cmbCimzettKozterulet.Value = " " Or Me.txtCimzettHazszam.Value = "" Then
+     MsgBox ("A címzett adatai hiányosak!")
+     hiany = True
+End If
+If Len(Me.txtFeladoIranyitoszam) <> 4 Or Len(Me.txtCimzettIranyitoszam) <> 4 _
+Or IsNumeric(Me.txtFeladoIranyitoszam.Value) = False Or IsNumeric(Me.txtCimzettIranyitoszam.Value) = False Then
+If hiany = False Then
+hiany = True
+MsgBox ("Érvénytelen irányítószám(ok)!")
+End If
+End If
+If IsNumeric(Me.txtFeladoHazszam.Value) = False Or IsNumeric(Me.txtCimzettHazszam.Value) = False Then
+If hiany = False Then
+hiany = True
+MsgBox ("Hibás házszám(ok)! (Ne használj pontot!)")
+End If
+End If
+SzallitasiAdatokEllenorzese = hiany
+End Function
+
+'Azonosító generálása a feladott csomagokhoz
+Function azonositoGeneralas()
+Dim azonosito As String
+Dim azonositoSzam As Long
+Dim i As Integer
+
+For i = 0 To 5
+azonosito = azonosito + CStr(Int((9 - 1 + 1) * Rnd + 1))
+Next i
+azonositoSzam = CLng(azonosito)
+azonositoGeneralas = azonositoSzam
+End Function
+
+'A legenerált azonosító ellenőrzése, hogy nincs-e már ilyen a listában, ha igen, akkor új generálása
+Function azonositoEllenorzes(azonosito As Long)
+Dim i As Integer
+i = 1
+Do While Not IsEmpty(Worksheets("Rendelések").Cells(i, 1))
+If azonosito = Worksheets("Rendelések").Cells(i, 1) Then
+azonosito = azonositoGeneralas
+i = 1
+Else
+i = i + 1
+End If
+Loop
+azonositoEllenorzes = azonosito
+End Function
+
+'Függvény, amely egy igaz/hamis értéket ad vissza attól függően, hogy maradt-e üresen mező.
+'Az értéket felhasználjuk később a kilépési figyelmeztetés megjelenítésére
+Function Figyelmeztetes()
+Dim ellenorzes As Boolean
+ellenorzes = True
+If Me.txtKalkulaltMeret.Value = "" And Me.chkTorekeny.Value = False And Me.chkNyomkovetes.Value = False And _
+ Me.chkHutes.Value = False And Me.chkEstiKezbesites.Value = False And Me.optMunkanap.Value = False And Me.optNap.Value = False And _
+ Me.txtFeladoNev.Value = "" And Me.txtFeladoVaros.Value = "" And Me.txtFeladoCim.Value = "" And _
+ Me.cmbFeladoKozterulet.Value = "" And Me.txtFeladoHazszam.Value = "" And Me.txtFeladoIranyitoszam.Value = "" And _
+ Me.txtCimzettNev.Value = "" And Me.txtCimzettVaros.Value = "" And Me.txtCimzettCim.Value = "" And _
+ Me.cmbCimzettKozterulet.Value = "" And Me.txtCimzettHazszam.Value = "" And Me.txtCimzettIranyitoszam.Value = "" Then
+    ellenorzes = False
+End If
+Figyelmeztetes = ellenorzes
+End Function
+
+'A kalkulátor kitöltött mezőinek, checkboxainak visszaállítása alapértelmezettre, amikor a program elindításakor volt
+Sub Tisztitas()
+Me.txtHosszusag.Value = ""
+Me.txtSzelesseg.Value = ""
+Me.txtMagassag.Value = ""
+Me.txtSuly.Value = ""
+Me.txtKalkulaltMeret.Value = ""
+Me.chkTorekeny.Value = False
+Me.chkNyomkovetes.Value = False
+Me.chkHutes.Value = False
+Me.chkEstiKezbesites.Value = False
+Me.optNormal = True
+Me.txtFeladoNev.Value = ""
+Me.txtFeladoVaros.Value = ""
+Me.txtFeladoCim.Value = ""
+Me.cmbFeladoKozterulet.Value = ""
+Me.txtFeladoHazszam.Value = ""
+Me.txtFeladoIranyitoszam.Value = ""
+Me.txtCimzettNev.Value = ""
+Me.txtCimzettVaros.Value = ""
+Me.txtCimzettCim.Value = ""
+Me.cmbCimzettKozterulet.Value = ""
+Me.txtCimzettHazszam.Value = ""
+Me.txtCimzettIranyitoszam.Value = ""
+Me.txtKalkulaltAr.Value = ""
+End Sub
+
+'A főképernyőn található kép betöltése és megjelenítése
+Sub KepBetoltes()
+Dim currentPath As String
+    currentPath = ThisWorkbook.Path
+     Me.imgKep.Picture = LoadPicture(currentPath & "\vba.jpeg")
+End Sub
